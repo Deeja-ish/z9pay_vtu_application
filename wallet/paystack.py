@@ -51,3 +51,38 @@ class PaystackClient:
         print("DEBUG Received Hash (Postman):", signature_header)
         
         return hmac.compare_digest(computed_hash, signature_header)
+
+    @classmethod
+    def initialize_transaction(cls, email: str, amount_naira, reference: str, callback_url: str = None) -> dict:
+        """
+        Calls Paystack POST /transaction/initialize to generate a Card/USSD checkout link.
+        """
+        from decimal import Decimal
+        # Convert Naira to Kobo integer
+        amount_kobo = int(Decimal(str(amount_naira)) * 100)
+
+        # Sandbox fallback if using the dummy secret key locally
+        if settings.PAYSTACK_SECRET_KEY.startswith("sk_test_dummy"):
+            return {
+                "status": True,
+                "message": "Authorization URL created (Mock Mode)",
+                "data": {
+                    "authorization_url": f"https://checkout.paystack.com/mock_{reference}",
+                    "access_code": f"acc_{reference}",
+                    "reference": reference,
+                },
+            }
+
+        url = f"{cls.BASE_URL}/transaction/initialize"
+        payload = {
+            "email": email,
+            "amount": amount_kobo,
+            "reference": reference,
+            "channels": ["card", "ussd", "bank_transfer"],
+        }
+        if callback_url:
+            payload["callback_url"] = callback_url
+
+        response = requests.post(url, json=payload, headers=cls._headers(), timeout=15)
+        response.raise_for_status()
+        return response.json()

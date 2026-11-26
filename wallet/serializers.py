@@ -1,5 +1,7 @@
 from rest_framework import serializers
 from .models import Wallet, WalletLedger
+from decimal import Decimal
+from django.core.validators import MinValueValidator
 
 
 class WalletSerializer(serializers.ModelSerializer):
@@ -33,3 +35,11 @@ class WalletLedgerSerializer(serializers.ModelSerializer):
             "description",
             "created_at",
         ]
+
+class WalletFundInitiateSerializer(serializers.Serializer):
+    amount = serializers.DecimalField(
+        max_digits=12, 
+        decimal_places=2, 
+        validators=[MinValueValidator(Decimal("100.00"))] # Minimum ₦100 deposit
+    )
+    callback_url = serializers.URLField(required=False, allow_blank=True)

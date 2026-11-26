@@ -5,9 +5,10 @@ from django.contrib.auth import get_user_model
 from decimal import Decimal
 
 from .models import Wallet, WalletLedger
-from .serializers import WalletSerializer, WalletLedgerSerializer
+from .serializers import WalletSerializer, WalletLedgerSerializer, WalletFundInitiateSerializer
 from .paystack import PaystackClient
 from .services import WalletService
+import uuid
 
 User = get_user_model()
 
@@ -90,3 +91,32 @@ class PaystackWebhookView(APIView):
 
         # Return 200 OK for any other unhandled Paystack events so Paystack stops retrying
         return Response({"status": "Ignored"}, status=status.HTTP_200_OK)
+
+class WalletFundInitiateView(APIView):
+    """
+    POST /api/v1/wallet/fund/initiate/
+    Starts the process of adding money using an ATM card or USSD via Paystack.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, *args, **kwargs):
+        serializer = WalletFundInitiateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        amount = serializer.validated_data["amount"]
+        callback_url = serializer.validated_data.get("callback_url")
+        reference = f"FUND_{uuid.uuid4().hex[:12].upper()}"
+
+        try:
+            paystack_res = PaystackClient.initialize_transaction(
+                email=request.user.email,
+                amount_naira=amount,
+                reference=reference,
+                callback_url=callback_url,
+            )
+            return Response(paystack_res.get("data", {}), status=status.HTTP_200_OK)
+        except Exception as e:
+            return Response(
+                {"error": f"Unable to initialize card payment: {str(e)}"},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
