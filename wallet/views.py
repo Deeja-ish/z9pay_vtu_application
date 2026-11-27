@@ -8,6 +8,7 @@ from .models import Wallet, WalletLedger
 from .serializers import WalletSerializer, WalletLedgerSerializer, WalletFundInitiateSerializer
 from .paystack import PaystackClient
 from .services import WalletService
+from drf_spectacular.utils import extend_schema
 import uuid
 
 User = get_user_model()
@@ -37,7 +38,7 @@ class PaystackWebhookView(APIView):
     2. charge.success -> Credits the user's Wallet when they transfer money or pay via card.
     """
     permission_classes = [permissions.AllowAny] # Secured via HMAC signature instead of JWT
-
+    @extend_schema(exclude=True)
     def post(self, request, *args, **kwargs):
         signature = request.headers.get("x-paystack-signature", "")
         if not PaystackClient.verify_webhook_signature(request.body, signature):
@@ -98,6 +99,21 @@ class WalletFundInitiateView(APIView):
     Starts the process of adding money using an ATM card or USSD via Paystack.
     """
     permission_classes = [permissions.IsAuthenticated]
+    @extend_schema(
+        tags=["Wallet"],
+        summary="Initiate Paystack Card/USSD funding",
+        request=WalletFundInitiateSerializer,
+        responses={
+            200: {
+                "type": "object",
+                "properties": {
+                    "authorization_url": {"type": "string"},
+                    "access_code": {"type": "string"},
+                    "reference": {"type": "string"},
+                },
+            }
+        },
+    )
 
     def post(self, request, *args, **kwargs):
         serializer = WalletFundInitiateSerializer(data=request.data)

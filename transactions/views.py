@@ -9,6 +9,7 @@ from wallet.services import WalletService, InsufficientBalanceError, DuplicateTr
 from .models import DataTransaction
 from .serializers import DataPurchaseInputSerializer, DataTransactionSerializer
 from .tasks import process_z9pay_data_purchase
+from drf_spectacular.utils import extend_schema
 
 
 class PurchaseDataView(APIView):
@@ -19,6 +20,12 @@ class PurchaseDataView(APIView):
     3. Dispatches Celery task to Z9Pay.
     """
     permission_classes = [permissions.IsAuthenticated]
+    @extend_schema(
+        tags=["Data Purchases & Transactions"],
+        summary="Purchase a data bundle",
+        request=DataPurchaseInputSerializer,
+        responses={201: DataTransactionSerializer, 200: DataTransactionSerializer},
+    )
 
     def post(self, request, *args, **kwargs):
         serializer = DataPurchaseInputSerializer(data=request.data)

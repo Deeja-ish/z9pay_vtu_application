@@ -1,6 +1,8 @@
 from rest_framework import generics, permissions
 from .models import Network, DataPlan
 from .serializers import NetworkSerializer, DataPlanSerializer
+from drf_spectacular.utils import extend_schema, OpenApiParameter
+from drf_spectacular.types import OpenApiTypes
 
 
 class NetworkListView(generics.ListAPIView):
@@ -20,6 +22,26 @@ class DataPlanListView(generics.ListAPIView):
     """
     serializer_class = DataPlanSerializer
     permission_classes = [permissions.AllowAny]
+    @extend_schema(
+        tags=["Catalog"],
+        summary="List active data plans",
+        parameters=[
+            OpenApiParameter(
+                name="network",
+                type=OpenApiTypes.STR,
+                location=OpenApiParameter.QUERY,
+                description="Filter plans by network code (e.g., MTN, AIRTEL, GLO, 9MOBILE)",
+                required=False,
+            ),
+            OpenApiParameter(
+                name="category",
+                type=OpenApiTypes.STR,
+                location=OpenApiParameter.QUERY,
+                description="Filter plans by category (e.g., SME, CORPORATE, DIRECT, AWOOF)",
+                required=False,
+            ),
+        ],
+    )
 
     def get_queryset(self):
         queryset = DataPlan.objects.select_related("network").filter(
