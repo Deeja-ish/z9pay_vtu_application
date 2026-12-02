@@ -15,14 +15,14 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import path, include
-from transactions.views import PurchaseDataView
 from django.http import JsonResponse
+from django.urls import path, include
 from drf_spectacular.views import (
     SpectacularAPIView,
     SpectacularSwaggerView,
     SpectacularRedocView,
 )
+from transactions.views import PurchaseDataView
 
 
 def health_check(request):
@@ -31,17 +31,44 @@ def health_check(request):
         "service": "Z9Pay VTU Backend API",
         "version": "v1",
         "endpoints": {
+            "health": "/",
             "admin": "/admin/",
-            "auth": "/api/v1/auth/register",
-            "auth" : "/api/v1/auth/login/",
-            "wallet": "/api/v1/wallet/",
-            "catalog": "/api/v1/catalog/",
-            "purchase": "/api/v1/purchase/data/",
-            "transactions": "/api/v1/transactions/"
-        }
+            "docs": {
+                "swagger": "/api/docs/",
+                "redoc": "/api/redoc/",
+                "schema": "/api/schema/",
+            },
+            "auth": {
+                "register": "/api/v1/auth/register/",
+                "login": "/api/v1/auth/login/",
+                "refresh": "/api/v1/auth/token/refresh/",
+                "change_password": "/api/v1/auth/password/change/",
+                "forgot_password": "/api/v1/auth/password/forgot/",
+                "reset_password": "/api/v1/auth/password/reset/",
+            },
+            "wallet": {
+                "balance": "/api/v1/wallet/",
+                "ledger": "/api/v1/wallet/ledger/",
+                "fund_initiate": "/api/v1/wallet/fund/initiate/",
+                "webhook": "/api/v1/wallet/webhook/",
+            },
+            "catalog": {
+                "networks": "/api/v1/catalog/networks/",
+                "plans": "/api/v1/catalog/plans/",
+            },
+            "purchase": {
+                "buy_data": "/api/v1/purchase/data/",
+            },
+            "transactions": {
+                "history": "/api/v1/transactions/",
+                "detail": "/api/v1/transactions/<reference>/",
+            },
+        },
     })
 
+
 urlpatterns = [
+    path("", health_check, name="health-check"),
     path("admin/", admin.site.urls),
     # OpenAPI Schema & Interactive Documentation
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
