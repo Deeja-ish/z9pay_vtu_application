@@ -1,19 +1,20 @@
 import uuid
 import requests
 from django.conf import settings
+from decimal import Decimal
 
 
 class Z9PayClient:
     """
     Isolated service layer communicating with the official Z9Pay Developer API.
     """
-
+    
     @classmethod
     def _headers(cls):
         return {
-            "Authorization": f"Bearer {settings.Z9PAY_API_KEY}",
             "Content-Type": "application/json",
             "Accept": "application/json",
+            "x-api-key": settings.Z9PAY_API_KEY,
         }
 
     @classmethod
@@ -51,18 +52,10 @@ class Z9PayClient:
         return response.json()
 
     @classmethod
-    def purchase_data(cls, network_id: str, plan_code: str, phone_number: str, reference: str) -> dict:
+    def purchase_data(cls, network_id: int, z9pay_plan_id: str, cost_price: Decimal, phone_number: str, reference: str) -> dict:
         """
-        POST /purchase/ -> Create a data purchase on Z9Pay.
-        Returns a standardized dict:
-        {
-            "status": "SUCCESS" | "FAILED" | "PENDING",
-            "upstream_reference": "...",
-            "message": "...",
-            "raw_response": {...}
-        }
+        POST /purchase/ -> Create a data purchase on Z9Pay using their exact unified payload schema.
         """
-        # --- LOCAL SANDBOX / MOCK MODE FOR POSTMAN TESTING ---
         if getattr(settings, "Z9PAY_MOCK_MODE", False):
             if phone_number.endswith("0000"):
                 return {
@@ -74,7 +67,7 @@ class Z9PayClient:
             return {
                 "status": "SUCCESS",
                 "upstream_reference": f"Z9P_OK_{uuid.uuid4().hex[:8].upper()}",
-                "message": f"Successfully delivered {plan_code} to {phone_number}.",
+                "message": f"Successfully delivered {z9pay_plan_id} to {phone_number}.",
                 "raw_response": {"mock": True, "endpoint": "/purchase/", "status": "success", "reference": reference},
             }
 
@@ -82,9 +75,12 @@ class Z9PayClient:
         url = f"{settings.Z9PAY_BASE_URL.rstrip('/')}/purchase/"
         payload = {
             "service_type": "data",
-            "network": network_id,
-            "plan": plan_code,
-            "phone_number": phone_number,
+            "beneficiary": phone_number,
+            "amount": float(cost_price),
+            "network_id": int(network_id),
+            "plan_id" : int(z9pay_plan_id),
+            "variation_id" : 0,
+            "quantity" : 1,
             "reference": reference,
         }
 
