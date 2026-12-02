@@ -5,70 +5,70 @@ from django.db import models
 
 
 class Network(models.Model):
-    class NetworkCode(models.TextChoices):
-        MTN = "MTN", "MTN Nigeria"
-        AIRTEL = "AIRTEL", "Airtel Nigeria"
-        GLO = "GLO", "Globacom (Glo)"
-        NINE_MOBILE = "9MOBILE", "9mobile"
-
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    name = models.CharField(max_length=50)
-    code = models.CharField(max_length=20, choices=NetworkCode.choices, unique=True, db_index=True)
-    
-    # Upstream Z9Pay identifier for this network (if Z9Pay uses network IDs like "1" or "mtn")
-    z9pay_network_id = models.CharField(max_length=50, help_text="Network code/ID expected by Z9Pay API.")
-    
-    # Circuit Breaker: Allows the Admin to hide an entire network if MTN/Airtel is down
+    name = models.CharField(max_length=100, help_text="e.g., Airtel, MTN")
+    # Standardized grouping code for frontend filtering (?network=MTN)
+    code = models.CharField(max_length=20, db_index=True, help_text="e.g., MTN, AIRTEL, GLO, 9MOBILE")
+
+    # Unique upstream Z9Pay identifiers from GET /data/networks/
+    z9pay_network_id = models.CharField(
+        max_length=50,
+        unique=True,
+        db_index=True,
+        help_text="Numeric 'id' from Z9Pay /data/networks/ (used to fetch /data/networks/{id}/plans/).",
+    )
+    z9pay_service_id = models.CharField(
+        max_length=100,
+        blank=True,
+        null=True,
+        help_text="'service_id' UUID/code returned by Z9Pay.",
+    )
+
     is_active = models.BooleanField(default=True, help_text="Uncheck to temporarily hide this network from users.")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["name"]
+        ordering = ["name", "z9pay_network_id"]
 
     def __str__(self):
         status = "Active" if self.is_active else "Offline"
-        return f"{self.name} ({status})"
+        return f"{self.name} [ID: {self.z9pay_network_id}] ({status})"
 
 
 class DataPlan(models.Model):
-    class PlanCategory(models.TextChoices):
-        SME = "SME", "SME Data"
-        CORPORATE = "CORPORATE", "Corporate Gifting"
-        DIRECT = "DIRECT", "Direct Gifting"
-        AWOOF = "AWOOF", "Awoof / Special"
-
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     network = models.ForeignKey(Network, on_delete=models.CASCADE, related_name="plans")
-    
-    name = models.CharField(max_length=100, help_text="e.g., 1GB SME Monthly")
-    category = models.CharField(max_length=20, choices=PlanCategory.choices, default=PlanCategory.SME)
-    validity = models.CharField(max_length=50, help_text="e.g., 30 Days, 7 Days, 1 Day")
-    
+
+    name = models.CharField(max_length=150, help_text="e.g., 110MB Plan (1 Day)")
+    category = models.CharField(max_length=50, default="general", db_index=True, help_text="Maps to Z9Pay 'plan_type'.")
+    validity = models.CharField(max_length=50, default="30 Days", help_text="Extracted from plan name, e.g., 1 Day, 30 Days.")
+
     # Upstream mapping to Z9Pay
+    z9pay_plan_id = models.PositiveIntegerField(blank=True, null=True, help_text="Numeric 'id' from Z9Pay plans endpoint.")
     z9pay_plan_code = models.CharField(
-        max_length=100, 
-        unique=True, 
+        max_length=100,
+        unique=True,
         db_index=True,
-        help_text="The exact plan_id / product_code required by the Z9Pay API."
+        help_text="'variation_id' from Z9Pay (e.g., KUD-DAT-AIRT-060).",
     )
-    
+
     # Pricing & Profit Margin
     cost_price = models.DecimalField(
-        max_digits=10, 
-        decimal_places=2, 
+        max_digits=10,
+        decimal_places=2,
         validators=[MinValueValidator(Decimal("0.00"))],
-        help_text="How much Z9Pay charges us."
+        help_text="'api_seller_price' charged to us by Z9Pay.",
     )
     selling_price = models.DecimalField(
-        max_digits=10, 
-        decimal_places=2, 
+        max_digits=10,
+        decimal_places=2,
         validators=[MinValueValidator(Decimal("0.00"))],
-        help_text="How much the customer pays in the app."
+        help_text="Custom retail price shown to our users.",
     )
-    
+
     is_active = models.BooleanField(default=True, help_text="Uncheck to hide this specific plan from users.")
-    sort_order = models.PositiveIntegerField(default=0, help_text="Controls the display order in the app.")
+    sort_order = models.PositiveIntegerField(default=0, help_text="Controls display order in the app.")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -80,4 +80,4 @@ class DataPlan(models.Model):
         return self.selling_price - self.cost_price
 
     def __str__(self):
-        return f"{self.network.code} - {self.name} (₦{self.selling_price})"
+        return f"{self.network.name} - {self.name} (₦{self.selling_price})"

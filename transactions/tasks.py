@@ -23,8 +23,9 @@ def process_z9pay_data_purchase(transaction_id: str):
 
     # 1. Call the isolated Z9Pay client
     result = Z9PayClient.purchase_data(
-        network_id=tx.plan.network.z9pay_network_id,
-        plan_code=tx.plan.z9pay_plan_code,
+        network_id=int(tx.plan.network.z9pay_network_id),
+        z9pay_plan_id=int(tx.plan.z9pay_plan_id or 0),
+        cost_price=tx.cost_price,
         phone_number=tx.phone_number,
         reference=tx.reference,
     )
